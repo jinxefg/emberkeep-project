@@ -2,10 +2,14 @@ import 'package:emberkeep/main.dart';
 import 'package:emberkeep/models/models.dart';
 import 'package:emberkeep/store/storage.dart';
 import 'package:emberkeep/store/store.dart';
+import 'package:emberkeep/ui/ember_fire.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // The ember bed loops forever; still it so pumpAndSettle can settle.
+  setUpAll(() => EmberFire.debugDisableAnimation = true);
+
   testWidgets('boots empty, logs a win through the front door',
       (tester) async {
     final store = EmberStore(InMemoryStorage());

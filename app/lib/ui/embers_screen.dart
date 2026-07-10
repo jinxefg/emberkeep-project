@@ -5,6 +5,7 @@ import '../stats/stats.dart';
 import '../store/store.dart';
 import '../theme.dart';
 import 'capture.dart';
+import 'ember_fire.dart';
 
 /// The unified feed (Allysa: "lets try unified first") — every ember, one
 /// fire, filterable by pillar but never split into silos.
@@ -38,8 +39,7 @@ class _EmbersScreenState extends State<EmbersScreen> {
               padding: const EdgeInsets.only(right: 16),
               child: Row(
                 children: [
-                  const Icon(Icons.local_fire_department,
-                      color: EPalette.glow, size: 20),
+                  const EmberFire(size: 20),
                   const SizedBox(width: 4),
                   Text('$streak',
                       style: const TextStyle(
@@ -118,7 +118,7 @@ class _PromptCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              const Icon(Icons.local_fire_department, color: EPalette.glow),
+              const EmberFire(),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -148,8 +148,7 @@ class _EmptyKeep extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.local_fire_department,
-                color: EPalette.emberDeep, size: 44),
+            const EmberFire(size: 44, color: EPalette.emberDeep),
             const SizedBox(height: 16),
             Text(
               'The keep is empty — for now.',

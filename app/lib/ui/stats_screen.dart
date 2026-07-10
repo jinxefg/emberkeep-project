@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../stats/stats.dart' as stats;
 import '../store/store.dart';
 import '../theme.dart';
+import 'ember_fire.dart';
 
 /// Quiet numbers — the record, not a report card. No badges in v0 and no
 /// judgment anywhere: a low week is not evidence of anything.
@@ -34,8 +35,7 @@ class StatsScreen extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               child: Row(
                 children: [
-                  const Icon(Icons.local_fire_department,
-                      color: EPalette.glow, size: 34),
+                  const EmberFire(size: 34),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../store/store.dart';
 import '../theme.dart';
 import 'capture.dart';
+import 'ember_fire.dart';
 import 'embers_screen.dart';
 
 /// Bad-day mode — the reading mode the whole app exists for. It leads with
@@ -238,8 +239,7 @@ class _BadDayScreenState extends State<BadDayScreen> {
 
   Widget _close() => _pad(key: const ValueKey('close'), [
         const SizedBox(height: 40),
-        const Icon(Icons.local_fire_department,
-            color: EPalette.glow, size: 40),
+        const Center(child: EmberFire(size: 40)),
         const SizedBox(height: 18),
         Text(
           _pile.isEmpty
