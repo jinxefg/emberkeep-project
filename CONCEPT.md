@@ -28,7 +28,11 @@ Five surfaces, one archive:
    2026-07-10**). Log a failure, then extract what it taught you. Failures
    stop being verdicts and become tuition: an archive of "what this cost me
    and what it bought me."
-5. **Junk Journal** — the feel-good media shelf (**Allysa's addition,
+5. ~~**Junk Journal**~~ — **SPUN OUT to its own app** (Allysa, 2026-07-10
+   03:44 UTC, #ideas-and-brainstorming: "It will be its own app" — swipe-through
+   viewing + categorization). The spec below is kept as the seed for that
+   project's concept doc; it is NOT Emberkeep scope. Originally: the feel-good
+   media shelf (**Allysa's addition,
    2026-07-10**). A visual, non-textual collection: photos, short videos,
    quotes, screenshots — anything that's motivating or feels good. Pure
    collector, zero writing required. The craft-scrapbook idea: banked warmth
@@ -160,8 +164,25 @@ warmth, kept evidence, a case built over time.
   reframes worth as direction, not just accumulation. Folded into the in-flight
   v0 spec.
 
+- 2026-07-10 — Allysa: "I love it. Let's do v0 tonight." → **v0 built + deployed
+  the same night**: Flutter app at `app/`, live at
+  https://jinxefg.github.io/emberkeep/ (PWA, local-first, no accounts yet).
+- 2026-07-10 — Allysa proposed a **Junk Journal** tab here (photos / short
+  videos / lyrics / motivational media; Mine + vibe board + Vision board),
+  then made it **its own app** ("It will be its own app",
+  #ideas-and-brainstorming 03:44 UTC). Not Emberkeep scope; tracked in its own
+  project.
+
 ## Status
 
-**Concept stage, named (2026-07-10).** Doc live, channel live — every v0
-framing call made (name, stack, surfacing, failure mode + capture emphasis).
-Ready to spec the build.
+**v0 LIVE (2026-07-10)** at https://jinxefg.github.io/emberkeep/ — built the
+night every framing call landed. Four pillars in one unified feed; win-first
+capture (daily prompt card + "Log a win" front door); Kind Voice fires
+reactively (quiet link on the capture sheet); bad-day mode leads with the
+reframe then hands the evidence one ember at a time; streaks with
+yesterday-grace and no broken-streak language anywhere; firelit warm-dark
+theme (espresso/cream/terracotta/sage), Lora serif for her words. Local-first
+(localStorage on web) behind Marginalia's storage seam — Supabase accounts +
+sync is the natural next build once v0 feels right. Code committed locally;
+GitHub push blocked on repo creation (her PAT grant). 20/20 tests, analyze
+clean, live-verified.
