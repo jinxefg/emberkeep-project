@@ -26,6 +26,7 @@ class StatsScreen extends StatelessWidget {
         .length;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('The record')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
@@ -35,7 +36,7 @@ class StatsScreen extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               child: Row(
                 children: [
-                  const EmberFire(size: 34),
+                  const EmberFire(size: 44),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

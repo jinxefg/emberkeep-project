@@ -4,19 +4,24 @@ import 'models/models.dart';
 
 /// Emberkeep palette — firelit warm dark. Banked embers in a dark keep:
 /// espresso near-black, cream text, terracotta ember accent, amber glow,
-/// sage for the kind voice. Warm earth throughout, nothing cold.
+/// sage for the kind voice. Warm earth throughout, nothing cold. Screens
+/// sit in hearthlight: darker up top, faintly fire-warmed toward the base
+/// (see [HearthBackground]), so the whole app reads as lit from below.
 abstract final class EPalette {
-  static const bg = Color(0xFF1B1410); // the keep at night
-  static const surface = Color(0xFF29201A); // cards / sheets
-  static const surfaceHigh = Color(0xFF342822); // raised chips, inputs
-  static const ember = Color(0xFFDE8A5A); // primary accent, terracotta ember
+  static const bg = Color(0xFF1E1410); // the keep at night, warmer espresso
+  static const bgDeep = Color(0xFF160D09); // top of the hearth gradient
+  static const hearth = Color(0xFF2B1811); // fire-warmed base of the gradient
+  static const surface = Color(0xFF2C2018); // cards / sheets
+  static const surfaceHigh = Color(0xFF382A1F); // raised chips, inputs
+  static const ember = Color(0xFFE08850); // primary accent, terracotta ember
   static const emberDeep = Color(0xFFB96B3F);
-  static const glow = Color(0xFFEFB26D); // amber glow — streaks, wins
+  static const glow = Color(0xFFF2B368); // amber glow — streaks, wins
+  static const flameCore = Color(0xFFFBE4BE); // the flame's candle-bright heart
   static const sage = Color(0xFF9DB18F); // kind voice
   static const clay = Color(0xFFC98F7E); // lessons, warm clay
   static const cream = Color(0xFFF4EADD); // primary text
-  static const creamSoft = Color(0xFFBCA995); // secondary text
-  static const line = Color(0xFF403126); // hairline borders
+  static const creamSoft = Color(0xFFBFAA95); // secondary text
+  static const line = Color(0xFF453222); // hairline borders
 }
 
 /// Each pillar gets its own warm tint — the feed reads as one fire,
@@ -68,7 +73,9 @@ ThemeData emberkeepTheme() {
   return base.copyWith(
     scaffoldBackgroundColor: EPalette.bg,
     appBarTheme: const AppBarTheme(
-      backgroundColor: EPalette.bg,
+      // Transparent so the hearth gradient reads through — every screen
+      // sits in the same firelight instead of under a flat bar.
+      backgroundColor: Colors.transparent,
       foregroundColor: EPalette.cream,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -159,3 +166,38 @@ const metaTextStyle = TextStyle(
   fontSize: 12.5,
   color: EPalette.creamSoft,
 );
+
+/// The room the keep lives in: a slow fade from near-black up top to a
+/// fire-warmed base, with one soft ember glow pooled low behind the
+/// content — the light of a hearth just below the frame. Static and cheap;
+/// the warmth that MOVES lives in EmberFire. Tab screens keep transparent
+/// scaffolds so this shows through everywhere.
+class HearthBackground extends StatelessWidget {
+  const HearthBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [EPalette.bgDeep, EPalette.bg, EPalette.hearth],
+          stops: [0.0, 0.45, 1.0],
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, 1.3),
+            radius: 1.15,
+            colors: [Color(0x30E08850), Color(0x00E08850)],
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}

@@ -31,6 +31,7 @@ class _EmbersScreenState extends State<EmbersScreen> {
     final promptToday = !hasWinOn(store.entries, DateTime.now());
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Emberkeep'),
         actions: [
@@ -39,7 +40,7 @@ class _EmbersScreenState extends State<EmbersScreen> {
               padding: const EdgeInsets.only(right: 16),
               child: Row(
                 children: [
-                  const EmberFire(size: 20),
+                  const EmberFire(size: 26),
                   const SizedBox(width: 4),
                   Text('$streak',
                       style: const TextStyle(
@@ -110,24 +111,41 @@ class _PromptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
+    // The one card that glows: the fire lives here, so its warmth bleeds
+    // into the surface instead of sitting on a flat gray-brown tile.
+    return Container(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => showCaptureSheet(context, store),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              const EmberFire(),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  "What's one thing you did today?",
-                  style: entryTextStyle.copyWith(fontSize: 16),
+        border: Border.all(color: EPalette.ember.withValues(alpha: 0.35)),
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Color.lerp(EPalette.surface, EPalette.emberDeep, 0.22)!,
+            EPalette.surface,
+          ],
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => showCaptureSheet(context, store),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const EmberFire(size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    "What's one thing you did today?",
+                    style: entryTextStyle.copyWith(fontSize: 16),
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right, color: EPalette.creamSoft),
-            ],
+                const Icon(Icons.chevron_right, color: EPalette.creamSoft),
+              ],
+            ),
           ),
         ),
       ),
@@ -148,7 +166,7 @@ class _EmptyKeep extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const EmberFire(size: 44, color: EPalette.emberDeep),
+            const EmberFire(size: 62, color: EPalette.emberDeep),
             const SizedBox(height: 16),
             Text(
               'The keep is empty — for now.',

@@ -61,6 +61,7 @@ class _BadDayScreenState extends State<BadDayScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Bad day')),
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 350),
@@ -239,7 +240,7 @@ class _BadDayScreenState extends State<BadDayScreen> {
 
   Widget _close() => _pad(key: const ValueKey('close'), [
         const SizedBox(height: 40),
-        const Center(child: EmberFire(size: 40)),
+        const Center(child: EmberFire(size: 54)),
         const SizedBox(height: 18),
         Text(
           _pile.isEmpty
