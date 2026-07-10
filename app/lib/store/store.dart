@@ -13,6 +13,11 @@ class EmberStore extends ChangeNotifier {
 
   final List<Entry> entries = [];
 
+  /// Deleted-entry tombstones (id → deletedAt, UTC). Sync needs deletions to
+  /// out-argue the synced copy, so a delete leaves a dated marker instead of
+  /// just vanishing. Tiny — ids and timestamps only, never the words.
+  final Map<String, DateTime> tombstones = {};
+
   bool _loaded = false;
   bool get loaded => _loaded;
 
@@ -25,6 +30,10 @@ class EmberStore extends ChangeNotifier {
           (doc['entries'] as List? ?? const [])
               .map((j) => Entry.fromJson((j as Map).cast())),
         );
+        ((doc['tombstones'] as Map?) ?? const {}).forEach((id, at) {
+          final t = DateTime.tryParse('$at');
+          if (t != null) tombstones['$id'] = t.toUtc();
+        });
         _sort();
       } catch (e) {
         // A corrupt document shouldn't brick the app; start empty and the
@@ -42,6 +51,9 @@ class EmberStore extends ChangeNotifier {
     await _storage.write(jsonEncode({
       'version': 1,
       'entries': [for (final e in entries) e.toJson()],
+      if (tombstones.isNotEmpty)
+        'tombstones':
+            tombstones.map((id, at) => MapEntry(id, at.toIso8601String())),
     }));
   }
 
@@ -81,6 +93,7 @@ class EmberStore extends ChangeNotifier {
 
   Future<void> deleteEntry(Entry e) async {
     entries.remove(e);
+    tombstones[e.id] = DateTime.now().toUtc();
     await _persist();
     notifyListeners();
   }
@@ -89,6 +102,39 @@ class EmberStore extends ChangeNotifier {
   List<Entry> evidence() => entries
       .where((e) => e.kind == EntryKind.win || e.kind == EntryKind.receipt)
       .toList();
+
+  // ── Sync engine surface ──────────────────────────────────────────────────
+  // Batch mutations applied while merging the remote copy. None of these
+  // persist or notify on their own; the engine calls [commitRemoteChanges]
+  // once at the end of a round that pulled anything.
+
+  /// Insert or replace an entry with the remote copy; clears any tombstone
+  /// (a save that postdates a delete resurrects the ember).
+  void applyRemoteEntry(Entry e) {
+    tombstones.remove(e.id);
+    final i = entries.indexWhere((x) => x.id == e.id);
+    if (i >= 0) {
+      entries[i] = e;
+    } else {
+      entries.add(e);
+    }
+    _sort();
+  }
+
+  /// Honor a remote deletion (or record its tombstone for an entry this
+  /// device never had).
+  void applyRemoteDelete(String id, DateTime deletedAt) {
+    entries.removeWhere((e) => e.id == id);
+    final existing = tombstones[id];
+    if (existing == null || deletedAt.isAfter(existing)) {
+      tombstones[id] = deletedAt.toUtc();
+    }
+  }
+
+  Future<void> commitRemoteChanges() async {
+    await _persist();
+    notifyListeners();
+  }
 
   static String? _clean(String? s) {
     final t = s?.trim();
