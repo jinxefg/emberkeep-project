@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config.dart';
 import '../store/store.dart';
 import 'engine.dart';
+import 'photo_shelf.dart';
 import 'supabase_remote.dart';
 
 enum SyncStatus { idle, syncing, error }
@@ -36,6 +37,10 @@ class SyncService extends ChangeNotifier {
 
   User? get user => _client.auth.currentUser;
   bool get signedIn => user != null;
+
+  /// The scrapbook rooms' photo storage. Only meaningful signed in — the
+  /// bucket is folder-per-user, so there's nowhere to put a stranger's photo.
+  late final PhotoShelf photos = PhotoShelf(_client);
 
   void init() {
     _authSub = _client.auth.onAuthStateChange.listen((change) {

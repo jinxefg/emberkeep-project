@@ -14,7 +14,6 @@ class SupabaseRemote implements SyncRemote {
   final SupabaseClient _client;
 
   static const _table = 'ek_sync';
-  static const _collection = 'entries';
 
   // The keep is short text entries — small rows, but chunk anyway so a
   // years-deep first upload keeps request bodies sane.
@@ -38,11 +37,12 @@ class SupabaseRemote implements SyncRemote {
   }
 
   @override
-  Future<List<RemoteRow>> fetchEntries() => _tableGuard(() async {
+  Future<List<RemoteRow>> fetchRows(String collection) =>
+      _tableGuard(() async {
         final rows = await _client
             .from(_table)
             .select('id, data, updated_at, deleted')
-            .eq('collection', _collection);
+            .eq('collection', collection);
         return [
           for (final r in rows)
             RemoteRow(
@@ -55,7 +55,8 @@ class SupabaseRemote implements SyncRemote {
       });
 
   @override
-  Future<void> upsertEntries(List<RemoteRow> rows) => _tableGuard(() async {
+  Future<void> upsertRows(String collection, List<RemoteRow> rows) =>
+      _tableGuard(() async {
         for (var i = 0; i < rows.length; i += _chunk) {
           final slice = rows.sublist(
               i, i + _chunk > rows.length ? rows.length : i + _chunk);
@@ -63,7 +64,7 @@ class SupabaseRemote implements SyncRemote {
             for (final r in slice)
               {
                 'user_id': _uid,
-                'collection': _collection,
+                'collection': collection,
                 'id': r.id,
                 'data': r.data,
                 'updated_at': r.updatedAt.toUtc().toIso8601String(),

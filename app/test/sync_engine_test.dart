@@ -6,23 +6,30 @@ import 'package:emberkeep/store/store.dart';
 import 'package:emberkeep/sync/engine.dart';
 import 'package:emberkeep/sync/remote.dart';
 
-/// In-memory SyncRemote — the server's copy as a plain map, so every merge
-/// rule is testable without a network in sight.
+/// In-memory SyncRemote — the server's copy as plain per-collection maps,
+/// so every merge rule is testable without a network in sight. `rows` is
+/// the embers collection (what most tests exercise); `scrapRows` the other.
 class FakeRemote implements SyncRemote {
-  final Map<String, RemoteRow> rows = {};
+  final Map<String, Map<String, RemoteRow>> byCollection = {
+    'entries': {},
+    'scraps': {},
+  };
   bool missing = false;
 
+  Map<String, RemoteRow> get rows => byCollection['entries']!;
+  Map<String, RemoteRow> get scrapRows => byCollection['scraps']!;
+
   @override
-  Future<List<RemoteRow>> fetchEntries() async {
+  Future<List<RemoteRow>> fetchRows(String collection) async {
     if (missing) throw const MissingTableException();
-    return rows.values.toList();
+    return byCollection[collection]!.values.toList();
   }
 
   @override
-  Future<void> upsertEntries(List<RemoteRow> pushed) async {
+  Future<void> upsertRows(String collection, List<RemoteRow> pushed) async {
     if (missing) throw const MissingTableException();
     for (final r in pushed) {
-      rows[r.id] = r;
+      byCollection[collection]![r.id] = r;
     }
   }
 }
@@ -225,5 +232,96 @@ void main() {
 
     expect(reloaded.tombstones.length, 1);
     expect(reloaded.entries, isEmpty);
+  });
+
+  test('scraps sync in their own collection, away from embers', () async {
+    final store = await freshStore();
+    await store.addEntry(kind: EntryKind.win, text: 'an ember');
+    await store.addScrap(
+      board: ScrapBoard.journal,
+      text: 'a seaside memory',
+      paper: 2,
+      stickers: [StickerPlace(code: 'emoji:🌼', x: 0.8, y: 0.1)],
+    );
+
+    final remote = FakeRemote();
+    final report = await SyncEngine(store, remote).sync();
+
+    expect(report.pushed, 2);
+    expect(remote.rows.length, 1);
+    expect(remote.scrapRows.length, 1);
+    expect(remote.scrapRows.values.single.data['text'], 'a seaside memory');
+    expect(remote.scrapRows.values.single.data['board'], 'journal');
+  });
+
+  test('two devices converge on scraps — stickers, papers, photos intact',
+      () async {
+    final remote = FakeRemote();
+
+    final phone = await freshStore();
+    await phone.addScrap(
+      board: ScrapBoard.vision,
+      text: 'mornings by a window',
+      link: 'https://example.com/somewhere',
+      photoPath: 'uid/abc.jpg',
+      paper: 4,
+      stickers: [StickerPlace(code: 'tape:1', x: 0.5, y: 0.02, size: 2)],
+    );
+    await SyncEngine(phone, remote).sync();
+
+    final laptop = await freshStore();
+    await SyncEngine(laptop, remote).sync();
+
+    final s = laptop.scraps.single;
+    expect(s.board, ScrapBoard.vision);
+    expect(s.text, 'mornings by a window');
+    expect(s.link, 'https://example.com/somewhere');
+    expect(s.photoPath, 'uid/abc.jpg');
+    expect(s.paper, 4);
+    expect(s.stickers.single.code, 'tape:1');
+    expect(s.stickers.single.size, 2);
+  });
+
+  test('scrap delete tombstones and propagates', () async {
+    final remote = FakeRemote();
+
+    final phone = await freshStore();
+    await phone.addScrap(board: ScrapBoard.journal, text: 'fleeting');
+    await SyncEngine(phone, remote).sync();
+
+    final laptop = await freshStore();
+    await SyncEngine(laptop, remote).sync();
+    expect(laptop.scraps.length, 1);
+
+    await phone.deleteScrap(phone.scraps.single);
+    await SyncEngine(phone, remote).sync();
+    await SyncEngine(laptop, remote).sync();
+
+    expect(laptop.scraps, isEmpty);
+    expect(remote.scrapRows.values.single.deleted, isTrue);
+  });
+
+  test('scraps and their tombstones survive a save/load round-trip',
+      () async {
+    final storage = InMemoryStorage();
+    final store = EmberStore(storage);
+    await store.load();
+    await store.addScrap(
+      board: ScrapBoard.journal,
+      text: 'kept',
+      stickers: [StickerPlace(code: 'emoji:🕯️', x: 0.1, y: 0.9, size: 0)],
+    );
+    await store.addScrap(board: ScrapBoard.vision, text: 'gone');
+    await store.deleteScrap(
+        store.scraps.firstWhere((s) => s.text == 'gone'));
+
+    final reloaded = EmberStore(storage);
+    await reloaded.load();
+
+    expect(reloaded.scraps.length, 1);
+    expect(reloaded.scraps.single.text, 'kept');
+    expect(reloaded.scraps.single.stickers.single.code, 'emoji:🕯️');
+    expect(reloaded.scrapTombstones.length, 1);
+    expect(reloaded.boardScraps(ScrapBoard.vision), isEmpty);
   });
 }

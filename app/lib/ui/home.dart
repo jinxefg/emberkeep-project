@@ -8,6 +8,7 @@ import 'badday_screen.dart';
 import 'capture.dart';
 import 'embers_screen.dart';
 import 'hearth_screen.dart';
+import 'scrapbook_screens.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.store, this.sync});
@@ -34,6 +35,7 @@ class _HomeShellState extends State<HomeShell> {
               EmbersScreen(store: widget.store),
               BadDayScreen(store: widget.store),
               HearthScreen(store: widget.store),
+              ScrapbookScreen(store: widget.store, sync: widget.sync),
               AccountScreen(sync: widget.sync),
             ],
           ),
@@ -64,6 +66,11 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.fireplace_outlined),
               selectedIcon: Icon(Icons.fireplace),
               label: 'Hearth',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.auto_stories_outlined),
+              selectedIcon: Icon(Icons.auto_stories),
+              label: 'Scrapbook',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),

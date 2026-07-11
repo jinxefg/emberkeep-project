@@ -32,7 +32,9 @@ class MissingTableException implements Exception {
   String toString() => 'MissingTableException(ek_sync)';
 }
 
+/// Rows are scoped by collection — `entries` for embers, `scraps` for the
+/// two scrapbook rooms — all in the one `ek_sync` table.
 abstract class SyncRemote {
-  Future<List<RemoteRow>> fetchEntries();
-  Future<void> upsertEntries(List<RemoteRow> rows);
+  Future<List<RemoteRow>> fetchRows(String collection);
+  Future<void> upsertRows(String collection, List<RemoteRow> rows);
 }
