@@ -75,6 +75,25 @@ void main() {
     });
   });
 
+  group('entriesPerDay', () {
+    test('buckets by calendar day, keyed at midnight', () {
+      final es = [
+        _e(EntryKind.win, DateTime(2026, 7, 10, 8, 30)),
+        _e(EntryKind.receipt, DateTime(2026, 7, 10, 22, 5)),
+        _e(EntryKind.lesson, DateTime(2026, 7, 8, 12)),
+      ];
+      final m = entriesPerDay(es);
+      expect(m[DateTime(2026, 7, 10)], 2);
+      expect(m[DateTime(2026, 7, 8)], 1);
+      expect(m[DateTime(2026, 7, 9)], isNull);
+      expect(m.length, 2);
+    });
+
+    test('empty keep → empty map', () {
+      expect(entriesPerDay(const []), isEmpty);
+    });
+  });
+
   group('hasWinOn', () {
     test('only wins count for the daily prompt', () {
       final es = [_e(EntryKind.receipt, d(0)), _e(EntryKind.win, d(1))];

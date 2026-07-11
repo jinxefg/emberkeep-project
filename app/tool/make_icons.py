@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Emberkeep icon set — the fire-and-embers logo, generated.
 
-The icon is the same fire the app draws live in ui/ember_fire.dart: three
-nested flame tongues over a bed of glowing coals, on the espresso night of
-the hearth gradient. Same silhouette math, same palette, so the pinned
-home-screen icon and the in-app hearth read as one mark.
+Build-4 art: one elegant flame drawn with cubic beziers — a licking
+S-curve to the tip, nested heat layers that each sit a little higher
+(deep ember -> ember -> glow -> candle core), over a tight bed of
+overlapping coals. Same palette as lib/theme.dart so the pinned icon
+and the in-app hearth read as one mark.
 
 Run from app/:  python3 tool/make_icons.py
 Writes web/icons/* and web/favicon.png. Idempotent.
@@ -33,39 +34,53 @@ def lerp(a, b, t):
     return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
-def quad(p0, p1, p2, n=48):
-    """Sample a quadratic bezier."""
+def cubic(p0, p1, p2, p3, n=60):
+    """Sample a cubic bezier."""
     pts = []
     for i in range(n + 1):
         t = i / n
-        x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t**2 * p2[0]
-        y = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t**2 * p2[1]
+        u = 1 - t
+        x = (u**3 * p0[0] + 3 * u * u * t * p1[0]
+             + 3 * u * t * t * p2[0] + t**3 * p3[0])
+        y = (u**3 * p0[1] + 3 * u * u * t * p1[1]
+             + 3 * u * t * t * p2[1] + t**3 * p3[1])
         pts.append((x, y))
     return pts
 
 
-def flame_points(cx, base_y, s, scale, sway):
-    """One flame tongue — the exact silhouette ui/ember_fire.dart paints."""
-    h = s * 1.10 * scale
-    w = s * 0.46 * scale
-    sx = sway * s
+def flame_points(cx, base_y, h, lean=1.0):
+    """One flame tongue, height h, base center (cx, base_y).
+
+    Emblem geometry: rounded drop of a body, widest just below the middle,
+    right edge sweeping convex to the tip, left edge with a gentle concave
+    lick near the top. `lean` scales how far the tip bends right — inner
+    layers lean a touch more, which is what makes the mark feel alive
+    instead of lopsided (every layer shares ONE spine).
+    """
+    w = h * 0.36                      # half-width at the widest point
+    tip = (cx + w * 0.32 * lean, base_y - h)
 
     pts = []
-    pts += quad((cx - w, base_y),
-                (cx - w * 0.95, base_y - h * 0.52),
-                (cx + sx * 0.5 - w * 0.20, base_y - h * 0.72))
-    pts += quad((cx + sx * 0.5 - w * 0.20, base_y - h * 0.72),
-                (cx + sx - w * 0.04, base_y - h * 0.88),
-                (cx + sx, base_y - h))
-    pts += quad((cx + sx, base_y - h),
-                (cx + sx + w * 0.30, base_y - h * 0.70),
-                (cx + w * 0.62, base_y - h * 0.42))
-    pts += quad((cx + w * 0.62, base_y - h * 0.42),
-                (cx + w * 1.04, base_y - h * 0.16),
-                (cx + w, base_y))
-    pts += quad((cx + w, base_y),
-                (cx, base_y + w * 0.55),
-                (cx - w, base_y))
+    # right edge: tip -> widest right, one convex sweep
+    pts += cubic(tip,
+                 (cx + w * 0.58 * lean, base_y - h * 0.74),
+                 (cx + w * 1.00, base_y - h * 0.50),
+                 (cx + w * 1.00, base_y - h * 0.30))
+    # bottom-right rounding into the base
+    pts += cubic((cx + w * 1.00, base_y - h * 0.30),
+                 (cx + w * 1.00, base_y - h * 0.05),
+                 (cx + w * 0.60, base_y + h * 0.02),
+                 (cx, base_y + h * 0.02))
+    # bottom-left rounding out of the base
+    pts += cubic((cx, base_y + h * 0.02),
+                 (cx - w * 0.60, base_y + h * 0.02),
+                 (cx - w * 1.00, base_y - h * 0.05),
+                 (cx - w * 1.00, base_y - h * 0.30))
+    # left edge: widest left -> tip, with the concave lick near the top
+    pts += cubic((cx - w * 1.00, base_y - h * 0.30),
+                 (cx - w * 0.98, base_y - h * 0.58),
+                 (cx - w * 0.10 * lean, base_y - h * 0.62),
+                 tip)
     return pts
 
 
@@ -103,74 +118,67 @@ def draw_master(art_scale=1.0):
             px[x, y] = row
     img = img.convert("RGBA")
 
-    s = n * 0.44 * art_scale  # nominal flame size
+    h = n * 0.50 * art_scale          # flame height
     cx = n / 2
-    # flame roots low, sky above the tip; maskable pulls toward center
-    base_y = n * (0.74 - (1.0 - art_scale) * 0.16)
+    base_y = n * (0.72 - (1.0 - art_scale) * 0.16)
 
-    # Ambient warmth pooled around the bed.
-    img.alpha_composite(radial_glow(n, (int(cx), int(base_y + s * 0.05)),
-                                    int(n * 0.42), EMBER_DEEP, 0.55))
+    # Ambient warmth pooled behind the fire.
+    img.alpha_composite(radial_glow(n, (int(cx), int(base_y - h * 0.25)),
+                                    int(n * 0.40), EMBER_DEEP, 0.60))
 
     draw = ImageDraw.Draw(img)
 
-    # ── Coal bed: seven embers, halo then core ──────────────────────────
-    coals = [  # (dx of width, dy below base, r of s, warmth, brightness)
-        (0.22, 0.050, 0.085, 0.2, 0.70),
-        (0.32, 0.090, 0.075, 0.7, 0.95),
-        (0.41, 0.040, 0.100, 0.4, 0.85),
-        (0.50, 0.100, 0.080, 0.9, 1.00),
-        (0.59, 0.045, 0.095, 0.3, 0.80),
-        (0.69, 0.085, 0.070, 0.6, 0.90),
-        (0.78, 0.050, 0.060, 0.5, 0.70),
-        (0.36, 0.130, 0.055, 0.8, 0.85),
-        (0.63, 0.125, 0.060, 0.5, 0.80),
+    # ── Coal bed: a tight, overlapping cluster tucked under the flame ───
+    coals = [  # (dx of h, dy of h below base, r of h, warmth, brightness)
+        (-0.26, 0.030, 0.080, 0.35, 0.55),
+        (-0.13, 0.060, 0.100, 0.70, 0.90),
+        (0.00, 0.070, 0.110, 0.95, 1.00),
+        (0.13, 0.055, 0.095, 0.60, 0.85),
+        (0.26, 0.030, 0.075, 0.30, 0.50),
     ]
     halo_layer = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     hd = ImageDraw.Draw(halo_layer)
     for dx, dy, r, warmth, bright in coals:
         c = lerp(EMBER, GLOW, warmth)
-        x = cx + (dx - 0.5) * n * art_scale
-        y = base_y + n * dy * art_scale
-        rr = s * r
-        hd.ellipse([x - rr * 2.2, y - rr * 2.2, x + rr * 2.2, y + rr * 2.2],
-                   fill=c + (int(110 * bright),))
-    halo_layer = halo_layer.filter(ImageFilter.GaussianBlur(s * 0.05))
+        x, y = cx + h * dx, base_y + h * dy
+        rr = h * r
+        hd.ellipse([x - rr * 2.0, y - rr * 2.0, x + rr * 2.0, y + rr * 2.0],
+                   fill=c + (int(120 * bright),))
+    halo_layer = halo_layer.filter(ImageFilter.GaussianBlur(h * 0.05))
     img.alpha_composite(halo_layer)
     for dx, dy, r, warmth, bright in coals:
         c = lerp(EMBER, GLOW, warmth)
-        x = cx + (dx - 0.5) * n * art_scale
-        y = base_y + n * dy * art_scale
-        rr = s * r
+        x, y = cx + h * dx, base_y + h * dy
+        rr = h * r
         draw.ellipse([x - rr, y - rr, x + rr, y + rr],
                      fill=c + (int(255 * bright),))
 
-    # ── Flame: blurred halo, then the four tongues ──────────────────────
-    sway = 0.10  # a still frame of the live flame's sway — gives it life
+    # ── Flame: soft halo, then four nested heat layers on one spine ─────
     halo = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    ImageDraw.Draw(halo).polygon(flame_points(cx, base_y, s, 1.08, sway),
-                                 fill=GLOW + (90,))
-    halo = halo.filter(ImageFilter.GaussianBlur(s * 0.09))
+    ImageDraw.Draw(halo).polygon(flame_points(cx, base_y, h * 1.06),
+                                 fill=GLOW + (80,))
+    halo = halo.filter(ImageFilter.GaussianBlur(h * 0.10))
     img.alpha_composite(halo)
 
-    for scale, shift, color in [
-        (1.00, 1.0, EMBER_DEEP),
-        (0.72, 1.5, EMBER),
-        (0.46, 2.0, GLOW),
-        (0.24, 2.4, FLAME_CORE),
-    ]:
-        draw.polygon(flame_points(cx, base_y, s, scale, sway * shift * 0.45),
-                     fill=color + (255,))
+    layers = [  # (height scale, base lift of h, lean, color)
+        (1.00, 0.000, 1.00, EMBER_DEEP),
+        (0.74, 0.020, 1.12, EMBER),
+        (0.50, 0.040, 1.26, GLOW),
+        (0.27, 0.058, 1.42, FLAME_CORE),
+    ]
+    for scale, lift, lean, color in layers:
+        draw.polygon(
+            flame_points(cx, base_y - h * lift, h * scale, lean=lean),
+            fill=color + (255,))
 
-    # ── Sparks drifting off the flame's edge ────────────────────────────
-    sparks = [  # (dx of s, dy of s above base, r of s, alpha)
-        (0.34, 1.18, 0.030, 200),
-        (-0.28, 0.98, 0.024, 170),
-        (0.16, 1.38, 0.018, 140),
+    # ── Two sparks drifting off the tip — quiet, not confetti ───────────
+    sparks = [  # (dx of h, dy of h above base, r of h, alpha)
+        (0.30, 1.10, 0.022, 190),
+        (-0.20, 0.94, 0.016, 150),
     ]
     for dx, dy, r, a in sparks:
-        x, y = cx + s * dx, base_y - s * dy
-        rr = s * r
+        x, y = cx + h * dx, base_y - h * dy
+        rr = h * r
         glow_dot = Image.new("RGBA", (n, n), (0, 0, 0, 0))
         ImageDraw.Draw(glow_dot).ellipse(
             [x - rr * 2, y - rr * 2, x + rr * 2, y + rr * 2],

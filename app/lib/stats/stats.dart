@@ -53,6 +53,16 @@ Map<EntryKind, int> countsByKind(Iterable<Entry> entries, {int? year}) {
   return counts;
 }
 
+/// Entries logged per day — fuel for the coal-bed calendar on The Record.
+Map<DateTime, int> entriesPerDay(Iterable<Entry> entries) {
+  final m = <DateTime, int>{};
+  for (final e in entries) {
+    final d = _dayOf(e.at);
+    m[d] = (m[d] ?? 0) + 1;
+  }
+  return m;
+}
+
 /// Whether a win was logged on [day] — hides the daily prompt once answered.
 bool hasWinOn(Iterable<Entry> entries, DateTime day) {
   final d = _dayOf(day);
