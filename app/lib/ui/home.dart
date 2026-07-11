@@ -7,7 +7,7 @@ import 'account_screen.dart';
 import 'badday_screen.dart';
 import 'capture.dart';
 import 'embers_screen.dart';
-import 'stats_screen.dart';
+import 'hearth_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.store, this.sync});
@@ -33,7 +33,7 @@ class _HomeShellState extends State<HomeShell> {
             children: [
               EmbersScreen(store: widget.store),
               BadDayScreen(store: widget.store),
-              StatsScreen(store: widget.store),
+              HearthScreen(store: widget.store),
               AccountScreen(sync: widget.sync),
             ],
           ),
@@ -61,9 +61,9 @@ class _HomeShellState extends State<HomeShell> {
               label: 'Bad day',
             ),
             NavigationDestination(
-              icon: Icon(Icons.auto_graph_outlined),
-              selectedIcon: Icon(Icons.auto_graph),
-              label: 'Record',
+              icon: Icon(Icons.fireplace_outlined),
+              selectedIcon: Icon(Icons.fireplace),
+              label: 'Hearth',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),

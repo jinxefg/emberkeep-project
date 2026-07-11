@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """Emberkeep icon set — the fire-and-embers logo, generated.
 
-Build-4 art: one elegant flame drawn with cubic beziers — a licking
-S-curve to the tip, nested heat layers that each sit a little higher
-(deep ember -> ember -> glow -> candle core), over a tight bed of
-overlapping coals. Same palette as lib/theme.dart so the pinned icon
-and the in-app hearth read as one mark.
+Build-5 art — the realism pass (Allysa: real flames, not stylized
+tongues; embers that read as real glowing coals). The build-4 spine and
+silhouette stay, but the fill is now light instead of ink: the flame is
+one silhouette filled with a vertical heat gradient (candle-bright at
+the root, cooling through amber and terracotta to a deep red tip) plus a
+radial hot-core low in the body and a soft luminous edge; the coals are
+irregular charred lumps — near-black crust, an inner glow breathing
+through, bright cracks across the top — instead of glowing dots. Same
+palette as lib/theme.dart so the pinned icon and the in-app hearth read
+as one fire.
 
 Run from app/:  python3 tool/make_icons.py
 Writes web/icons/* and web/favicon.png. Idempotent.
 """
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+import math
 import pathlib
+import random
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # app/
 OUT = ROOT / "web"
@@ -84,6 +91,57 @@ def flame_points(cx, base_y, h, lean=1.0):
     return pts
 
 
+def coal_points(seed, cx, cy, rx, ry, n=9):
+    """An irregular charred lump — seeded spokes, so it's the same coal
+    every regeneration. Mirrors lib/ui/ember_fire.dart's coalOutline."""
+    rnd = random.Random(seed)
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n + (rnd.random() - 0.5) * 0.35
+        r = 0.68 + 0.32 * rnd.random()
+        pts.append((cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r))
+    # Smooth through midpoints with quadratics, like the app does.
+    out = []
+    m = len(pts)
+    for i in range(m):
+        p = pts[i]
+        q = pts[(i + 1) % m]
+        mid0 = ((pts[i - 1][0] + p[0]) / 2, (pts[i - 1][1] + p[1]) / 2)
+        mid1 = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        for j in range(13):
+            t = j / 12
+            u = 1 - t
+            out.append((u * u * mid0[0] + 2 * u * t * p[0] + t * t * mid1[0],
+                        u * u * mid0[1] + 2 * u * t * p[1] + t * t * mid1[1]))
+    return out
+
+
+def vertical_gradient(size, y_top, y_bottom, stops):
+    """An RGB gradient image: stops are (t, color) with t=0 at y_top and
+    t=1 at y_bottom; clamped beyond. Built as a 1px strip then stretched —
+    per-pixel loops at 4096² are what made the bg fill slow."""
+    strip = Image.new("RGB", (1, size), stops[0][1])
+    px = strip.load()
+    for y in range(size):
+        t = (y - y_top) / max(1.0, (y_bottom - y_top))
+        t = max(0.0, min(1.0, t))
+        row = stops[-1][1]
+        for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+            if t <= t1:
+                f = 0 if t1 == t0 else (t - t0) / (t1 - t0)
+                row = lerp(c0, c1, f)
+                break
+        px[0, y] = row
+    return strip.resize((size, size))
+
+
+def masked(gradient_img, mask):
+    """Cut a silhouette out of a gradient: RGBA image, alpha = mask."""
+    out = gradient_img.convert("RGBA")
+    out.putalpha(mask)
+    return out
+
+
 def radial_glow(size, center, radius, color, peak):
     """A soft radial glow layer (RGBA) to composite over the background."""
     layer = Image.new("L", (size, size), 0)
@@ -128,48 +186,148 @@ def draw_master(art_scale=1.0):
 
     draw = ImageDraw.Draw(img)
 
-    # ── Coal bed: a tight, overlapping cluster tucked under the flame ───
-    coals = [  # (dx of h, dy of h below base, r of h, warmth, brightness)
-        (-0.26, 0.030, 0.080, 0.35, 0.55),
-        (-0.13, 0.060, 0.100, 0.70, 0.90),
-        (0.00, 0.070, 0.110, 0.95, 1.00),
-        (0.13, 0.055, 0.095, 0.60, 0.85),
-        (0.26, 0.030, 0.075, 0.30, 0.50),
+    # ── Coal bed: irregular charred lumps, glowing from within ──────────
+    CRUST_TOP = (0x3B, 0x24, 0x1A)
+    CRUST_BOTTOM = (0x19, 0x0E, 0x09)
+    coals = [  # (dx of h, dy of h below base, r of h, warmth, bright, seed)
+        (-0.28, 0.020, 0.085, 0.30, 0.55, 11),
+        (-0.14, 0.050, 0.105, 0.65, 0.90, 12),
+        (0.01, 0.060, 0.115, 0.95, 1.00, 13),
+        (0.15, 0.045, 0.100, 0.60, 0.85, 14),
+        (0.28, 0.018, 0.080, 0.28, 0.50, 15),
+        (-0.06, 0.005, 0.075, 0.85, 0.95, 16),
+        (0.07, 0.000, 0.070, 0.80, 0.90, 17),
     ]
+    # The bed lights its surroundings where the hot coals flare.
     halo_layer = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     hd = ImageDraw.Draw(halo_layer)
-    for dx, dy, r, warmth, bright in coals:
+    for dx, dy, r, warmth, bright, seed in coals:
         c = lerp(EMBER, GLOW, warmth)
         x, y = cx + h * dx, base_y + h * dy
         rr = h * r
-        hd.ellipse([x - rr * 2.0, y - rr * 2.0, x + rr * 2.0, y + rr * 2.0],
-                   fill=c + (int(120 * bright),))
+        hd.ellipse([x - rr * 1.9, y - rr * 1.9, x + rr * 1.9, y + rr * 1.9],
+                   fill=c + (int(95 * bright * warmth),))
     halo_layer = halo_layer.filter(ImageFilter.GaussianBlur(h * 0.05))
     img.alpha_composite(halo_layer)
-    for dx, dy, r, warmth, bright in coals:
-        c = lerp(EMBER, GLOW, warmth)
+
+    for dx, dy, r, warmth, bright, seed in coals:
         x, y = cx + h * dx, base_y + h * dy
-        rr = h * r
-        draw.ellipse([x - rr, y - rr, x + rr, y + rr],
-                     fill=c + (int(255 * bright),))
+        rx, ry = h * r, h * r * 0.62
+        crust = coal_points(seed, x, y, rx, ry)
 
-    # ── Flame: soft halo, then four nested heat layers on one spine ─────
+        body = Image.new("L", (n, n), 0)
+        ImageDraw.Draw(body).polygon(crust, fill=255)
+
+        # Charred crust — near-black, a shade warmer where it faces the fire.
+        crust_grad = vertical_gradient(
+            n, y - ry, y + ry, [(0.0, CRUST_TOP), (1.0, CRUST_BOTTOM)])
+        img.alpha_composite(masked(crust_grad, body))
+
+        # Heat breathing through the crust, biased up toward the flame.
+        glow_l = Image.new("L", (n, n), 0)
+        hot = (x - h * dx * 0.25, y - ry * 0.35)
+        ImageDraw.Draw(glow_l).ellipse(
+            [hot[0] - rx * 1.15, hot[1] - rx * 1.15,
+             hot[0] + rx * 1.15, hot[1] + rx * 1.15],
+            fill=int(255 * bright * max(0.4, warmth)))
+        glow_l = glow_l.filter(ImageFilter.GaussianBlur(rx * 0.40))
+        glow_l = ImageChops.multiply(glow_l, body)
+        tint = Image.new("RGBA", (n, n), lerp(EMBER, GLOW, warmth) + (0,))
+        tint.putalpha(glow_l)
+        img.alpha_composite(tint)
+
+        # Cracks — bright seams across the crust where the heat shows.
+        crnd = random.Random(seed * 7 + 1)
+        crack_l = Image.new("L", (n, n), 0)
+        cd = ImageDraw.Draw(crack_l)
+        for _ in range(2):
+            a = crnd.random() * 2 * math.pi
+            bend = (crnd.random() - 0.5) * ry
+            p0 = (x + math.cos(a) * rx * 0.9, y + math.sin(a) * ry * 0.9)
+            p1 = (x + math.cos(a + math.pi) * rx * 0.7,
+                  y + math.sin(a + math.pi) * ry * 0.7)
+            ctrl = (x + bend, y - bend * 0.4)
+            pts = []
+            for j in range(25):
+                t = j / 24
+                u = 1 - t
+                pts.append((u * u * p0[0] + 2 * u * t * ctrl[0] + t * t * p1[0],
+                            u * u * p0[1] + 2 * u * t * ctrl[1] + t * t * p1[1]))
+            cd.line(pts, fill=int(235 * max(0.35, warmth)),
+                    width=max(2, int(ry * 0.18)), joint="curve")
+        crack_l = crack_l.filter(ImageFilter.GaussianBlur(ry * 0.08))
+        crack_l = ImageChops.multiply(crack_l, body)
+        tint = Image.new("RGBA", (n, n), lerp(EMBER, GLOW, warmth) + (0,))
+        tint.putalpha(crack_l)
+        img.alpha_composite(tint)
+
+    # The contact point — flame meeting bed is the hottest light here.
+    contact = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    ImageDraw.Draw(contact).ellipse(
+        [cx - h * 0.30, base_y - h * 0.045, cx + h * 0.30, base_y + h * 0.055],
+        fill=FLAME_CORE + (110,))
+    img.alpha_composite(contact.filter(ImageFilter.GaussianBlur(h * 0.045)))
+
+    # ── Flame: one silhouette filled with LIGHT, not nested inks ────────
+    DEEP_TIP = (0x7C, 0x3A, 0x22)
+    sil = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(sil).polygon(flame_points(cx, base_y, h), fill=255)
+
+    # Soft halo — fire has no hard silhouette; its envelope glows.
     halo = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    ImageDraw.Draw(halo).polygon(flame_points(cx, base_y, h * 1.06),
-                                 fill=GLOW + (80,))
-    halo = halo.filter(ImageFilter.GaussianBlur(h * 0.10))
-    img.alpha_composite(halo)
+    ImageDraw.Draw(halo).polygon(flame_points(cx, base_y, h * 1.04),
+                                 fill=EMBER + (60,))
+    img.alpha_composite(halo.filter(ImageFilter.GaussianBlur(h * 0.06)))
 
-    layers = [  # (height scale, base lift of h, lean, color)
-        (1.00, 0.000, 1.00, EMBER_DEEP),
-        (0.74, 0.020, 1.12, EMBER),
-        (0.50, 0.040, 1.26, GLOW),
-        (0.27, 0.058, 1.42, FLAME_CORE),
-    ]
-    for scale, lift, lean, color in layers:
-        draw.polygon(
+    # Heat gradient up the body: candle-bright root -> amber -> terracotta
+    # -> deep red tip (top of the flame is the coolest part you can see).
+    grad = vertical_gradient(n, base_y - h, base_y + h * 0.02, [
+        (0.00, DEEP_TIP),
+        (0.30, EMBER_DEEP),
+        (0.55, EMBER),
+        (0.80, GLOW),
+        (1.00, FLAME_CORE),
+    ])
+    # A whisper of blur on the silhouette so the edge is luminous, not cut.
+    img.alpha_composite(masked(grad, sil.filter(
+        ImageFilter.GaussianBlur(h * 0.004))))
+
+    # Hot core low in the body — the light everything else is lit by.
+    core_l = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(core_l).ellipse(
+        [cx - h * 0.20, base_y - h * 0.40, cx + h * 0.20, base_y + h * 0.01],
+        fill=235)
+    core_l = core_l.filter(ImageFilter.GaussianBlur(h * 0.10))
+    core_l = ImageChops.multiply(core_l, sil)
+    core = Image.new("RGBA", (n, n), FLAME_CORE + (0,))
+    core.putalpha(core_l)
+    img.alpha_composite(core)
+
+    # Inner tongues of brighter flame — the layered heart that makes it
+    # read as fire, each filled with its own gradient, leaning with the
+    # spine, edges just barely softened.
+    for scale, lift, lean, top_c, base_c, alpha, blur in [
+        (0.66, 0.025, 1.18, EMBER, GLOW, 225, 0.010),
+        (0.40, 0.050, 1.35, GLOW, FLAME_CORE, 240, 0.006),
+    ]:
+        tongue_l = Image.new("L", (n, n), 0)
+        ImageDraw.Draw(tongue_l).polygon(
             flame_points(cx, base_y - h * lift, h * scale, lean=lean),
-            fill=color + (255,))
+            fill=alpha)
+        tongue_l = tongue_l.filter(ImageFilter.GaussianBlur(h * blur))
+        tongue_grad = vertical_gradient(
+            n, base_y - h * (lift + scale), base_y + h * 0.02,
+            [(0.0, top_c), (1.0, base_c)])
+        tongue = tongue_grad.convert("RGBA")
+        tongue.putalpha(tongue_l)
+        img.alpha_composite(tongue)
+
+    # A small lick just detached from the tip, burning out as it rises.
+    lick = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    ImageDraw.Draw(lick).polygon(
+        flame_points(cx + h * 0.10, base_y - h * 1.065, h * 0.10, lean=1.5),
+        fill=GLOW + (150,))
+    img.alpha_composite(lick.filter(ImageFilter.GaussianBlur(h * 0.005)))
 
     # ── Two sparks drifting off the tip — quiet, not confetti ───────────
     sparks = [  # (dx of h, dy of h above base, r of h, alpha)
