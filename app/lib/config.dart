@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 /// Build stamp — greppable in the compiled web bundle, shown on Stats and
 /// Account. Bump on every deployed build so "is the new build live?" has
 /// one answer.
-const appBuild = 'emberkeep-v0-build-6';
+const appBuild = 'emberkeep-v0-build-7';
 
 /// Backend wiring, injected at build time so no keys live in source:
 ///

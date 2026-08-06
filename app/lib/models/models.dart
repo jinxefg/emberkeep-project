@@ -34,7 +34,10 @@ class Entry {
     this.source,
     required this.at,
     DateTime? updatedAt,
-  }) : updatedAt = updatedAt ?? at.toUtc();
+    DateTime? sealedUntil,
+    this.anchored = false,
+  })  : updatedAt = updatedAt ?? at.toUtc(),
+        sealedUntil = sealedUntil?.toUtc();
 
   final String id;
   EntryKind kind;
@@ -48,6 +51,21 @@ class Entry {
   /// Last edit (UTC) — future sync's LWW clock; harmless to carry now.
   DateTime updatedAt;
 
+  /// Time-locked ember (Allysa, 2026-08): a note sealed for future-you.
+  /// While this is in the future the ember is hidden everywhere — feed,
+  /// Hearth, evidence, streaks — a kindness deposit you forget you made,
+  /// stored UTC so a device's clock zone can't shift the unlock day.
+  DateTime? sealedUntil;
+
+  /// The one anchor ember — your home truth (Allysa, 2026-08). Lives on the
+  /// entry itself so it rides the same sync rows; the store keeps exactly
+  /// one anchored at a time.
+  bool anchored;
+
+  /// Still sealed as of [now]? (Compared in UTC.)
+  bool sealedAt(DateTime now) =>
+      sealedUntil != null && sealedUntil!.isAfter(now.toUtc());
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'kind': kind.name,
@@ -56,6 +74,8 @@ class Entry {
         if (source != null) 'source': source,
         'at': at.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
+        if (sealedUntil != null) 'sealedUntil': sealedUntil!.toIso8601String(),
+        if (anchored) 'anchored': true,
       };
 
   factory Entry.fromJson(Map<String, dynamic> j) => Entry(
@@ -66,6 +86,8 @@ class Entry {
         source: j['source'] as String?,
         at: DateTime.parse(j['at'] as String),
         updatedAt: DateTime.tryParse(j['updatedAt'] as String? ?? ''),
+        sealedUntil: DateTime.tryParse(j['sealedUntil'] as String? ?? ''),
+        anchored: j['anchored'] == true,
       );
 }
 

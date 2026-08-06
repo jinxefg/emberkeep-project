@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../keep/resurface.dart';
 import '../models/models.dart';
 import '../stats/stats.dart';
 import '../store/store.dart';
 import '../theme.dart';
 import 'capture.dart';
 import 'ember_fire.dart';
+import 'sealed_shelf.dart';
 
 /// The unified feed (Allysa: "lets try unified first") — every ember, one
 /// fire, filterable by pillar but never split into silos.
@@ -21,14 +23,35 @@ class EmbersScreen extends StatefulWidget {
 class _EmbersScreenState extends State<EmbersScreen> {
   EntryKind? _filter;
 
+  /// Session-only dismissals for the quiet surfacing cards — closing one
+  /// shouldn't scrub anything from the keep, just from this glance.
+  bool _hideResurface = false;
+  final Set<String> _dismissedArrivals = {};
+
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
-    final entries = _filter == null
-        ? store.entries
-        : store.entries.where((e) => e.kind == _filter).toList();
-    final streak = currentStreak(store.entries);
-    final promptToday = !hasWinOn(store.entries, DateTime.now());
+    final now = DateTime.now();
+    final live = store.live(now);
+    final entries =
+        _filter == null ? live : live.where((e) => e.kind == _filter).toList();
+    final streak = currentStreak(live);
+    final promptToday = !hasWinOn(live, now);
+    final sealedList = store.sealed(now);
+
+    // Sealed notes that opened in the last week — future-you, meet past-you.
+    final arrivals = [
+      for (final e in store.entries)
+        if (e.sealedUntil != null &&
+            !e.sealedAt(now) &&
+            now.toUtc().difference(e.sealedUntil!).inDays < 7 &&
+            !_dismissedArrivals.contains(e.id))
+          e,
+    ]..sort((a, b) => b.sealedUntil!.compareTo(a.sealedUntil!));
+
+    final anchor = store.anchor;
+    final surfaced =
+        (_filter == null && !_hideResurface) ? resurface(live, now: now) : null;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -52,11 +75,39 @@ class _EmbersScreenState extends State<EmbersScreen> {
             ),
         ],
       ),
-      body: store.entries.isEmpty
+      body: (live.isEmpty && sealedList.isEmpty)
           ? _EmptyKeep(store: store)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
               children: [
+                if (_filter == null) ...[
+                  for (final e in arrivals) ...[
+                    _ArrivalCard(
+                      entry: e,
+                      onOpen: () => showCaptureSheet(context, store, edit: e),
+                      onDismiss: () =>
+                          setState(() => _dismissedArrivals.add(e.id)),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (anchor != null) ...[
+                    _AnchorCard(
+                      entry: anchor,
+                      onTap: () =>
+                          showCaptureSheet(context, store, edit: anchor),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (surfaced != null) ...[
+                    _ResurfaceCard(
+                      surfaced: surfaced,
+                      onTap: () => showCaptureSheet(context, store,
+                          edit: surfaced.entry),
+                      onDismiss: () => setState(() => _hideResurface = true),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ],
                 if (promptToday) _PromptCard(store: store),
                 const SizedBox(height: 10),
                 SingleChildScrollView(
@@ -84,6 +135,13 @@ class _EmbersScreenState extends State<EmbersScreen> {
                         showCaptureSheet(context, store, edit: e),
                   ),
                   const SizedBox(height: 8),
+                ],
+                if (_filter == null && sealedList.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SealedShelfLine(
+                    sealed: sealedList,
+                    onTap: () => showSealedShelf(context, sealedList),
+                  ),
                 ],
               ],
             ),
@@ -254,6 +312,185 @@ class EntryCard extends StatelessWidget {
                           fontStyle: FontStyle.italic)),
                 ],
               ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The line the feed leads with for an ember: the answer for the reframers,
+/// the words themselves for the collectors.
+String emberHeadline(Entry e) =>
+    (e.kind == EntryKind.reframe || e.kind == EntryKind.lesson)
+        ? (e.secondary ?? e.text)
+        : e.text;
+
+/// The unlocked time-lock: a note past-you sealed, arriving on its day.
+class _ArrivalCard extends StatelessWidget {
+  const _ArrivalCard({
+    required this.entry,
+    required this.onOpen,
+    required this.onDismiss,
+  });
+
+  final Entry entry;
+  final VoidCallback onOpen;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: EPalette.glow.withValues(alpha: 0.5)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(EPalette.surface, EPalette.glow, 0.16)!,
+            EPalette.surface,
+          ],
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.lock_open, size: 16, color: EPalette.glow),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'A note you sealed for today',
+                        style: TextStyle(
+                            color: EPalette.glow,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close,
+                          size: 16, color: EPalette.creamSoft),
+                      onPressed: onDismiss,
+                      tooltip: 'Dismiss',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(emberHeadline(entry),
+                      style: entryTextStyle.copyWith(fontSize: 16.5)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The anchor ember — your home truth, pinned to the top.
+class _AnchorCard extends StatelessWidget {
+  const _AnchorCard({required this.entry, required this.onTap});
+
+  final Entry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: const [
+                  Icon(Icons.anchor, size: 15, color: EPalette.glow),
+                  SizedBox(width: 8),
+                  Text('Your anchor',
+                      style: TextStyle(
+                          color: EPalette.glow,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.3)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(emberHeadline(entry),
+                  style: entryTextStyle.copyWith(fontSize: 17)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Resurfacing — one older ember handed back quietly, "3 weeks ago you
+/// wrote…". Pure retrieval; dismissible for the session.
+class _ResurfaceCard extends StatelessWidget {
+  const _ResurfaceCard({
+    required this.surfaced,
+    required this.onTap,
+    required this.onDismiss,
+  });
+
+  final Resurfaced surfaced;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 6, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.history_toggle_off,
+                      size: 15, color: EPalette.creamSoft),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('${agoLabel(surfaced.daysAgo)} you wrote',
+                        style: metaTextStyle.copyWith(
+                            fontStyle: FontStyle.italic, fontSize: 12.5)),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close,
+                        size: 16, color: EPalette.creamSoft),
+                    onPressed: onDismiss,
+                    tooltip: 'Dismiss',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(emberHeadline(surfaced.entry),
+                    style: entryTextStyle.copyWith(fontSize: 16.5)),
+              ),
             ],
           ),
         ),

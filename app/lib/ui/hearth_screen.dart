@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import '../export/case_file.dart';
+import '../export/case_file_export.dart';
 import '../models/models.dart';
 import '../stats/stats.dart' as stats;
 import '../store/store.dart';
@@ -25,7 +27,10 @@ class HearthScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entries = store.entries; // newest first — the store's order
+    // Live embers only — a sealed note stays out of the keepsake until its
+    // day comes.
+    final entries = store.live(); // newest first — the store's order
+    final evidence = store.evidence();
     final streak = stats.currentStreak(entries);
     final longest = stats.longestStreak(entries);
     final perDay = stats.entriesPerDay(entries);
@@ -65,6 +70,31 @@ class HearthScreen extends StatelessWidget {
             _MonthMark(label: 'beneath it all, the bed'),
             const SizedBox(height: 10),
             _CoalBed(perDay: perDay, daysThisYear: daysThisYear),
+          ],
+          if (evidence.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: () => printCaseFile(buildCaseFileHtml(evidence)),
+                icon: const Icon(Icons.print_outlined, size: 18),
+                label: const Text('Print your case file'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: EPalette.cream,
+                  side: const BorderSide(color: EPalette.line),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Center(
+              child: Text(
+                'Your wins and receipts, off the screen and in your hands.',
+                textAlign: TextAlign.center,
+                style: metaTextStyle,
+              ),
+            ),
           ],
           const SizedBox(height: 20),
           const Center(

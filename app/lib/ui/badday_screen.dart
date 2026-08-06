@@ -84,12 +84,18 @@ class _BadDayScreenState extends State<BadDayScreen> {
         ),
       );
 
-  Widget _landing() => _pad(key: const ValueKey('landing'), [
+  Widget _landing() {
+    final anchor = widget.store.anchor;
+    return _pad(key: const ValueKey('landing'), [
         const SizedBox(height: 24),
         Text(
           'Rough one?',
           style: entryTextStyle.copyWith(fontSize: 26),
         ),
+        if (anchor != null) ...[
+          const SizedBox(height: 18),
+          _AnchorPanel(entry: anchor),
+        ],
         const SizedBox(height: 12),
         const Text(
           'Two steps, no rush. First we answer whatever the voice is '
@@ -111,6 +117,7 @@ class _BadDayScreenState extends State<BadDayScreen> {
           ),
         ),
       ]);
+  }
 
   Widget _voice() => _pad(key: const ValueKey('voice'), [
         const SizedBox(height: 12),
@@ -263,4 +270,51 @@ class _BadDayScreenState extends State<BadDayScreen> {
           child: const Text('Back to the keep'),
         ),
       ]);
+}
+
+/// The anchor, held up first on a bad day — your home truth before anything
+/// else. Just the words and a quiet mark; tapping isn't the point, reading is.
+class _AnchorPanel extends StatelessWidget {
+  const _AnchorPanel({required this.entry});
+
+  final Entry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: EPalette.glow.withValues(alpha: 0.4)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(EPalette.surface, EPalette.glow, 0.12)!,
+            EPalette.surface,
+          ],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.anchor, size: 16, color: EPalette.glow),
+              SizedBox(width: 8),
+              Text('Your anchor',
+                  style: TextStyle(
+                      color: EPalette.glow,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.3)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(emberHeadline(entry),
+              style: entryTextStyle.copyWith(fontSize: 20, height: 1.5)),
+        ],
+      ),
+    );
+  }
 }

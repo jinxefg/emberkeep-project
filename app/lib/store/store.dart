@@ -86,6 +86,7 @@ class EmberStore extends ChangeNotifier {
     required String text,
     String? secondary,
     String? source,
+    DateTime? sealedUntil,
   }) async {
     final e = Entry(
       id: newId(),
@@ -94,6 +95,7 @@ class EmberStore extends ChangeNotifier {
       secondary: _clean(secondary),
       source: _clean(source),
       at: DateTime.now(),
+      sealedUntil: sealedUntil,
     );
     entries.insert(0, e);
     await _persist();
@@ -122,10 +124,85 @@ class EmberStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ── Sealed / live embers (time-locked ember) ────────────────────────────
+  // A sealed ember is written now but hidden until its date arrives. `live`
+  // is everything the app should show right now; `sealed` is the closed
+  // vault, exposed only as dates and counts — never the words.
+
+  /// Every ember whose seal (if any) has already opened, as of [now].
+  List<Entry> live([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    return entries.where((e) => !e.sealedAt(t)).toList();
+  }
+
+  /// Still-sealed embers, soonest to open first. The UI shows the date and
+  /// the count, never the text — that's the whole point of sealing it.
+  List<Entry> sealed([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    return entries.where((e) => e.sealedAt(t)).toList()
+      ..sort((a, b) => a.sealedUntil!.compareTo(b.sealedUntil!));
+  }
+
   /// The bad-day evidence pile: receipts + wins, the collectors' case file.
-  List<Entry> evidence() => entries
-      .where((e) => e.kind == EntryKind.win || e.kind == EntryKind.receipt)
-      .toList();
+  /// Sealed embers stay out until they open.
+  List<Entry> evidence([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    return entries
+        .where((e) =>
+            (e.kind == EntryKind.win || e.kind == EntryKind.receipt) &&
+            !e.sealedAt(t))
+        .toList();
+  }
+
+  // ── Anchor ember ─────────────────────────────────────────────────────────
+  // One ember pinned as your home truth. Stored as a flag on the entry so it
+  // rides the sync rows; the store enforces "exactly one" and skips sealed
+  // ones (an anchor you can't see yet isn't an anchor).
+
+  /// The current anchor, or null. If a sync ever leaves two flagged, the
+  /// most recently touched one wins so the view is never ambiguous.
+  Entry? get anchor {
+    final now = DateTime.now();
+    final flagged =
+        entries.where((e) => e.anchored && !e.sealedAt(now)).toList();
+    if (flagged.isEmpty) return null;
+    flagged.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return flagged.first;
+  }
+
+  /// Pin [e] as the one anchor, clearing any other. Touches updatedAt on
+  /// every entry it changes so the flip propagates through sync.
+  Future<void> setAnchor(Entry e) async {
+    final now = DateTime.now().toUtc();
+    for (final other in entries) {
+      if (other.anchored && other.id != e.id) {
+        other.anchored = false;
+        other.updatedAt = now;
+      }
+    }
+    if (!e.anchored) {
+      e.anchored = true;
+      e.updatedAt = now;
+    }
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> clearAnchor() async {
+    final now = DateTime.now().toUtc();
+    var changed = false;
+    for (final e in entries) {
+      if (e.anchored) {
+        e.anchored = false;
+        e.updatedAt = now;
+        changed = true;
+      }
+    }
+    if (changed) {
+      await _persist();
+      notifyListeners();
+    }
+  }
 
   // ── Scraps (Junk Journal + Vision Board) ─────────────────────────────────
 

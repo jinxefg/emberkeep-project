@@ -3,6 +3,18 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../store/store.dart';
 import '../theme.dart';
+import 'toast_moment.dart';
+
+const _sealMonths = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+String _sealDateLabel(DateTime d) {
+  final base =
+      '${_sealMonths[d.month - 1]} ${d.day}';
+  return d.year == DateTime.now().year ? base : '$base, ${d.year}';
+}
 
 /// The capture sheet. The front door is win-first (Allysa's call,
 /// 2026-07-10): the sheet opens on "log a win", with Receipt and Lesson a
@@ -44,9 +56,15 @@ class _CaptureSheetState extends State<_CaptureSheet> {
       TextEditingController(text: widget.edit?.secondary ?? '');
   late final _source = TextEditingController(text: widget.edit?.source ?? '');
 
+  /// A time-locked ember opens on this day (local midnight). Only offered on
+  /// new, non-reframe embers.
+  DateTime? _sealUntil;
+
   bool get _editing => widget.edit != null;
   bool get _twoPart =>
       _kind == EntryKind.reframe || _kind == EntryKind.lesson;
+  bool get _canSeal => !_editing && _kind != EntryKind.reframe;
+  bool get _sealed => _canSeal && _sealUntil != null;
 
   @override
   void dispose() {
@@ -61,6 +79,11 @@ class _CaptureSheetState extends State<_CaptureSheet> {
       (!_twoPart || _secondary.text.trim().isNotEmpty);
 
   Future<void> _save() async {
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final messenger = ScaffoldMessenger.of(context);
+    final seal = _sealed ? _sealUntil : null;
+    final toast = !_editing && _kind == EntryKind.win && seal == null;
+
     if (_editing) {
       await widget.store.updateEntry(
         widget.edit!,
@@ -74,9 +97,44 @@ class _CaptureSheetState extends State<_CaptureSheet> {
         text: _text.text,
         secondary: _twoPart ? _secondary.text : null,
         source: _kind == EntryKind.receipt ? _source.text : null,
+        sealedUntil: seal,
       );
     }
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    Navigator.pop(context);
+    // A win toasts its marshmallow; a sealed note slips quietly into the vault.
+    if (toast) showToastMoment(overlay);
+    if (seal != null) {
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('Sealed. It’ll find you on ${_sealDateLabel(seal)}.'),
+      ));
+    }
+  }
+
+  Future<void> _pickSealDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _sealUntil ?? now.add(const Duration(days: 30)),
+      firstDate: DateTime(now.year, now.month, now.day + 1),
+      lastDate: DateTime(now.year + 10),
+      helpText: 'Open this ember on…',
+    );
+    if (picked != null) {
+      setState(() =>
+          _sealUntil = DateTime(picked.year, picked.month, picked.day));
+    }
+  }
+
+  Future<void> _toggleAnchor() async {
+    final e = widget.edit!;
+    if (e.anchored) {
+      await widget.store.clearAnchor();
+    } else {
+      await widget.store.setAnchor(e);
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _delete() async {
@@ -113,6 +171,63 @@ class _CaptureSheetState extends State<_CaptureSheet> {
             save: 'Bank it',
           ),
       };
+
+  Widget _sealRow() {
+    if (_sealUntil == null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _pickSealDate,
+          icon: const Icon(Icons.lock_clock_outlined,
+              size: 18, color: EPalette.creamSoft),
+          label: const Text(
+            'Seal it for future-you',
+            style: TextStyle(color: EPalette.creamSoft, fontSize: 13.5),
+          ),
+        ),
+      );
+    }
+    return Row(
+      children: [
+        const Icon(Icons.lock_outline, size: 18, color: EPalette.glow),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('Sealed until ${_sealDateLabel(_sealUntil!)}',
+              style: entryTextStyle.copyWith(fontSize: 14)),
+        ),
+        TextButton(
+          onPressed: _pickSealDate,
+          child: const Text('Change',
+              style: TextStyle(color: EPalette.sage, fontSize: 13)),
+        ),
+        TextButton(
+          onPressed: () => setState(() => _sealUntil = null),
+          child: const Text('Unseal',
+              style: TextStyle(color: EPalette.creamSoft, fontSize: 13)),
+        ),
+      ],
+    );
+  }
+
+  Widget _anchorRow() {
+    final anchored = widget.edit!.anchored;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: _toggleAnchor,
+        icon: Icon(anchored ? Icons.anchor : Icons.anchor_outlined,
+            size: 18, color: anchored ? EPalette.glow : EPalette.creamSoft),
+        label: Text(
+          anchored
+              ? 'Your anchor — Bad-day mode opens here'
+              : 'Make this your anchor',
+          style: TextStyle(
+              color: anchored ? EPalette.glow : EPalette.creamSoft,
+              fontSize: 13.5),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -200,12 +315,20 @@ class _CaptureSheetState extends State<_CaptureSheet> {
               ),
             ),
           ],
+          if (_canSeal) ...[
+            const SizedBox(height: 6),
+            _sealRow(),
+          ],
+          if (_editing) ...[
+            const SizedBox(height: 6),
+            _anchorRow(),
+          ],
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
               onPressed: _canSave ? _save : null,
-              child: Text(c.save),
+              child: Text(_sealed ? 'Seal it' : c.save),
             ),
           ),
           if (!_editing && _kind != EntryKind.reframe) ...[
