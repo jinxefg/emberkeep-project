@@ -2,26 +2,29 @@ import 'package:flutter/material.dart';
 
 import 'models/models.dart';
 
-/// Emberkeep palette — firelit warm dark. Banked embers in a dark keep:
-/// espresso near-black, cream text, terracotta ember accent, amber glow,
-/// sage for the kind voice. Warm earth throughout, nothing cold. Screens
-/// sit in hearthlight: darker up top, faintly fire-warmed toward the base
-/// (see [HearthBackground]), so the whole app reads as lit from below.
+/// Emberkeep palette — "Ember & Rose, kept." A mix of three directions
+/// (Allysa, 2026-12-09): the dusk base and pink hero of **Ember & Rose**,
+/// warmed with **Keepsake's** terracotta + rose + cream. A plum-dusk keep
+/// lit from below: rose-pink is the hero (Log button, nav, prompt, focus),
+/// the fire itself stays ember-and-gold (a flame isn't pink), and the four
+/// pillars keep their own warm tints. Evening-lit, intimate, never clinical.
 abstract final class EPalette {
-  static const bg = Color(0xFF1E1410); // the keep at night, warmer espresso
-  static const bgDeep = Color(0xFF160D09); // top of the hearth gradient
-  static const hearth = Color(0xFF2B1811); // fire-warmed base of the gradient
-  static const surface = Color(0xFF2C2018); // cards / sheets
-  static const surfaceHigh = Color(0xFF382A1F); // raised chips, inputs
-  static const ember = Color(0xFFE08850); // primary accent, terracotta ember
-  static const emberDeep = Color(0xFFB96B3F);
-  static const glow = Color(0xFFF2B368); // amber glow — streaks, wins
-  static const flameCore = Color(0xFFFBE4BE); // the flame's candle-bright heart
+  static const bg = Color(0xFF241627); // the keep at dusk — warm plum
+  static const bgDeep = Color(0xFF1A0F1D); // top of the hearth gradient
+  static const hearth = Color(0xFF3A2232); // fire-warmed plum base of gradient
+  static const surface = Color(0xFF33203A); // cards / sheets
+  static const surfaceHigh = Color(0xFF41294A); // raised chips, inputs
+  static const rose = Color(0xFFF0A7B6); // the hero — rose-pink, primary accent
+  static const roseDeep = Color(0xFFD98298); // pressed / inverse rose
+  static const ember = Color(0xFFDB8A58); // terracotta ember — the fire + Receipt
+  static const emberDeep = Color(0xFFB5663C);
+  static const glow = Color(0xFFF6C88A); // gold glow — streaks, wins, the flame
+  static const flameCore = Color(0xFFFBE9CC); // the flame's candle-bright heart
   static const sage = Color(0xFF9DB18F); // kind voice
-  static const clay = Color(0xFFC98F7E); // lessons, warm clay
-  static const cream = Color(0xFFF4EADD); // primary text
-  static const creamSoft = Color(0xFFBFAA95); // secondary text
-  static const line = Color(0xFF453222); // hairline borders
+  static const clay = Color(0xFFD9998B); // lessons, clay-rose
+  static const cream = Color(0xFFF5E8E6); // primary text — warm rose-cream
+  static const creamSoft = Color(0xFFC6AEB4); // secondary text — soft mauve
+  static const line = Color(0xFF4A3348); // hairline borders — plum
 }
 
 /// Each pillar gets its own warm tint — the feed reads as one fire,
@@ -43,18 +46,18 @@ String kindLabel(EntryKind k) => switch (k) {
 ThemeData emberkeepTheme() {
   const scheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: EPalette.ember,
-    onPrimary: EPalette.bg,
-    primaryContainer: Color(0xFF4A2F1F),
-    onPrimaryContainer: EPalette.glow,
+    primary: EPalette.rose,
+    onPrimary: EPalette.bgDeep,
+    primaryContainer: Color(0xFF512E46),
+    onPrimaryContainer: EPalette.rose,
     secondary: EPalette.sage,
-    onSecondary: EPalette.bg,
-    secondaryContainer: Color(0xFF33402C),
+    onSecondary: EPalette.bgDeep,
+    secondaryContainer: Color(0xFF34402D),
     onSecondaryContainer: EPalette.sage,
     tertiary: EPalette.glow,
-    onTertiary: EPalette.bg,
-    error: Color(0xFFD08373),
-    onError: EPalette.bg,
+    onTertiary: EPalette.bgDeep,
+    error: Color(0xFFE39488),
+    onError: EPalette.bgDeep,
     surface: EPalette.bg,
     onSurface: EPalette.cream,
     surfaceContainerHighest: EPalette.surface,
@@ -65,7 +68,7 @@ ThemeData emberkeepTheme() {
     scrim: Color(0x99000000),
     inverseSurface: EPalette.cream,
     onInverseSurface: EPalette.bg,
-    inversePrimary: EPalette.emberDeep,
+    inversePrimary: EPalette.roseDeep,
   );
 
   final base = ThemeData(useMaterial3: true, colorScheme: scheme);
@@ -108,16 +111,16 @@ ThemeData emberkeepTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: EPalette.ember,
-        foregroundColor: EPalette.bg,
+        backgroundColor: EPalette.rose,
+        foregroundColor: EPalette.bgDeep,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
       ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: EPalette.ember,
-      foregroundColor: EPalette.bg,
+      backgroundColor: EPalette.rose,
+      foregroundColor: EPalette.bgDeep,
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: EPalette.surfaceHigh,
@@ -138,7 +141,7 @@ ThemeData emberkeepTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: EPalette.ember, width: 1.5),
+        borderSide: const BorderSide(color: EPalette.rose, width: 1.5),
       ),
     ),
     dividerTheme: const DividerThemeData(color: EPalette.line, thickness: 1),
@@ -193,7 +196,9 @@ class HearthBackground extends StatelessWidget {
           gradient: RadialGradient(
             center: Alignment(0, 1.3),
             radius: 1.15,
-            colors: [Color(0x30E08850), Color(0x00E08850)],
+            // Fire-warmed ember pooled low, with a faint rose flush at the
+            // base so the dusk keep reads lit by both hearth and hero.
+            colors: [Color(0x33E0935E), Color(0x00E0935E)],
           ),
         ),
         child: child,
